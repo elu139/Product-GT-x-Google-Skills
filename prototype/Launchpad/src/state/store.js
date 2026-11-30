@@ -76,17 +76,45 @@ const DEMO_ROADMAP = {
 };
 
 export function progressOf(roadmap) {
-  const gaps = roadmap?.gaps || [];
+  // Mentor-flagged focus areas are guidance, not curriculum: they show up on the
+  // roadmap but do not enlarge the denominator, so taking a mentor's advice
+  // never makes a learner's completion percentage go down.
+  const gaps = (roadmap?.gaps || []).filter(g => !g.fromMentor);
   if (!gaps.length) return 0;
   return Math.round((gaps.filter(g => g.status === 'Done').length / gaps.length) * 100);
 }
 
 // Reads the learner's real roadmap if the HTML flow saved one, else the demo.
+// Folds mentor-flagged skills into a roadmap's gaps: an existing gap is marked
+// as a focus area, and anything the mentor named that the roadmap does not have
+// is appended rather than silently dropped.
+function withFocus(roadmap) {
+  const focus = getLP().focusSkills || [];
+  if (!focus.length) return roadmap;
+
+  const gaps = [...(roadmap.gaps || [])];
+  for (const f of focus) {
+    const i = gaps.findIndex(g => g.skill.toLowerCase() === f.skill.toLowerCase());
+    if (i >= 0) {
+      gaps[i] = { ...gaps[i], status: 'In progress', source: f.source, fromMentor: true };
+    } else {
+      gaps.push({
+        skill: f.skill,
+        demand: 'Flagged',
+        status: 'In progress',
+        source: f.source,
+        fromMentor: true,
+      });
+    }
+  }
+  return { ...roadmap, gaps, focusSkills: focus };
+}
+
 export function getRoadmap() {
   const list = parse(rd(RM_KEY), null);
   if (Array.isArray(list) && list.length) {
     const r = list[0];
-    return {
+    return withFocus({
       ...DEMO_ROADMAP,
       ...r,
       isDemo: false,
@@ -98,9 +126,9 @@ export function getRoadmap() {
         DEMO_ROADMAP.currentModule,
       currentCourse: r.currentCourse || DEMO_ROADMAP.currentCourse,
       title: r.title || (r.roles && r.roles[0]) || DEMO_ROADMAP.title,
-    };
+    });
   }
-  return DEMO_ROADMAP;
+  return withFocus(DEMO_ROADMAP);
 }
 
 export function getFlow() {
@@ -120,6 +148,10 @@ const LP_DEFAULTS = {
   shareContext: true,
   podJoined: true,
   feedback: [], // { id, bookingId, menteeId, well, improve, skills: [], recommend, rating, sentAt }
+  // Skills a mentor flagged, kept here rather than only in roadmap.items so the
+  // loop is visible even on the sample roadmap, and so Launchpad never invents
+  // a roadmap inside the plain-HTML flow's storage.
+  focusSkills: [], // { skill, source, addedAt }
   seenInCourseNudge: false,
 };
 
@@ -160,14 +192,28 @@ export function sendFeedback(fb) {
 
   const flagged = fb.skills || [];
   if (flagged.length) {
+    // Record on Launchpad's side first, so the learner sees the focus areas
+    // whether or not a roadmap from the HTML flow exists.
+    const existing = getLP().focusSkills || [];
+    const names = new Set(existing.map(f => f.skill.toLowerCase()));
+    const added = flagged
+      .filter(skill => !names.has(skill.toLowerCase()))
+      .map(skill => ({ skill, source: 'Mentor feedback', addedAt: new Date().toISOString() }));
+    if (added.length) setLP({ focusSkills: [...existing, ...added] });
+
     const list = parse(rd(RM_KEY), null);
     if (Array.isArray(list) && list.length) {
       const r = { ...list[0] };
-      r.gaps = (r.gaps || []).map(g =>
-        flagged.includes(g.skill) && !g.touched
-          ? { ...g, status: 'In progress', source: 'Mentor feedback' }
-          : g
-      );
+      const gaps = [...(r.gaps || [])];
+      for (const skill of flagged) {
+        const i = gaps.findIndex(g => g.skill.toLowerCase() === skill.toLowerCase());
+        if (i >= 0) {
+          gaps[i] = { ...gaps[i], status: 'In progress', source: 'Mentor feedback' };
+        } else {
+          gaps.push({ skill, demand: 'Flagged', status: 'In progress', source: 'Mentor feedback' });
+        }
+      }
+      r.gaps = gaps;
       r.updatedAt = new Date().toISOString();
       wr(RM_KEY, JSON.stringify([r, ...list.slice(1)]));
     }

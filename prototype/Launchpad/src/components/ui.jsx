@@ -260,3 +260,24 @@ export function EmptyState({ icon, title, children }) {
     </div>
   );
 }
+
+// Skills a mentor flagged during a session, shown back to the learner.
+// Rendering nothing when empty keeps it out of the way until a session happens.
+export function FocusAreas({ skills, className = '' }) {
+  if (!skills || !skills.length) return null;
+  return (
+    <div className={`flex flex-col gap-2 ${className}`}>
+      <p className="flex items-center gap-1.5 label-medium text-[var(--color-on-primary-container)]">
+        <Icon name="rocket_launch" size={15} className="text-primary" />
+        Focus areas from your mentor
+      </p>
+      <div className="flex flex-wrap gap-2">
+        {skills.map(f => (
+          <Chip key={f.skill} tone="info" icon="flag">
+            {f.skill}
+          </Chip>
+        ))}
+      </div>
+    </div>
+  );
+}

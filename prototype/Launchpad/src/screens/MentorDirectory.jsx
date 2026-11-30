@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Avatar, Breadcrumbs, Button, Card, Chip, Icon, Panel, Pill, ProgressBar, Stars, VerifiedBadge, EmptyState,
+  Avatar, Breadcrumbs, Button, Card, Chip, FocusAreas, Icon, Panel, Pill, ProgressBar, Stars, VerifiedBadge, EmptyState,
 } from '../components/ui.jsx';
 import { MENTORS, SESSION_TYPES } from '../data/mentors.js';
 import { useStore, progressOf } from '../state/store.js';
@@ -27,6 +27,7 @@ function RoadmapBanner({ roadmap }) {
       <a href="../../Playgrounds/roadmaps.html" className="label-large text-primary no-underline hover:underline">
         Change goal
       </a>
+      <FocusAreas skills={roadmap.focusSkills} className="w-full border-t border-[#c5dafb] pt-3" />
     </Panel>
   );
 }

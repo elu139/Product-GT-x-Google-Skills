@@ -5,7 +5,7 @@
 
 import { Link } from 'react-router-dom';
 import {
-  Avatar, Breadcrumbs, Button, Card, Chip, Icon, Panel, ProgressBar, Stars, VerifiedBadge,
+  Avatar, Breadcrumbs, Button, Card, Chip, FocusAreas, Icon, Panel, ProgressBar, Stars, VerifiedBadge,
 } from '../components/ui.jsx';
 import { COURSE_MODULES, MENTORS } from '../data/mentors.js';
 import { progressOf, useStore } from '../state/store.js';
@@ -171,6 +171,10 @@ export default function CourseInContext() {
               <Icon name="workspace_premium" size={16} className="text-[#e37400]" />
               {(roadmap.badges || []).length} skill badges earned
             </p>
+            <FocusAreas
+              skills={roadmap.focusSkills}
+              className="border-t border-surface-highest pt-3"
+            />
             <a
               href="../../Playgrounds/roadmap-view.html"
               className="label-medium text-primary no-underline hover:underline"
