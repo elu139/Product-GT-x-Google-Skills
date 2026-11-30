@@ -6,6 +6,7 @@ import MentorDirectory from './screens/MentorDirectory.jsx';
 import MentorProfile from './screens/MentorProfile.jsx';
 import BookingConfirmed from './screens/BookingConfirmed.jsx';
 import CourseInContext from './screens/CourseInContext.jsx';
+import Pods from './screens/Pods.jsx';
 import PodSpace from './screens/PodSpace.jsx';
 import MentorDashboard from './screens/MentorDashboard.jsx';
 import MentorSession from './screens/MentorSession.jsx';
@@ -54,7 +55,9 @@ export default function App() {
           <Route path="/mentors/:id" element={<MentorProfile />} />
           <Route path="/booked/:id" element={<BookingConfirmed />} />
           <Route path="/course" element={<CourseInContext />} />
-          <Route path="/pod" element={<PodSpace />} />
+          <Route path="/pods" element={<Pods />} />
+          <Route path="/pods/:podId" element={<PodSpace />} />
+          <Route path="/pod" element={<Navigate to="/pods" replace />} />
           <Route path="/mentor" element={<MentorDashboard />} />
           <Route path="/mentor/session/:menteeId" element={<MentorSession />} />
           <Route path="*" element={<Navigate to="/" replace />} />

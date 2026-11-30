@@ -7,8 +7,8 @@ import { Link } from 'react-router-dom';
 import {
   Avatar, Breadcrumbs, Button, Card, Chip, FocusAreas, Icon, Panel, ProgressBar,
 } from '../components/ui.jsx';
-import GoalDialog from '../components/GoalDialog.jsx';
-import { MENTORS, POD_MEMBERS } from '../data/mentors.js';
+import PathDialog from '../components/PathDialog.jsx';
+import { MENTORS } from '../data/mentors.js';
 import { progressOf, useStore } from '../state/store.js';
 
 function Tile({ to, icon, title, body, cta, tone = 'neutral', badge }) {
@@ -42,11 +42,12 @@ function Tile({ to, icon, title, body, cta, tone = 'neutral', badge }) {
 }
 
 export default function LaunchpadHome() {
-  const { roadmap, bookings } = useStore();
+  const { roadmap, bookings, myPods } = useStore();
   const [goalOpen, setGoalOpen] = useState(false);
   const pct = progressOf(roadmap);
   const next = bookings[0];
-  const podOnSameModule = POD_MEMBERS.filter(m => m.module === 'Module 4').length;
+  const myPod = myPods[0];
+  const podOnSameModule = myPod ? myPod.members.filter(m => m.module === 'Module 4').length : 0;
 
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-5">
@@ -85,7 +86,7 @@ export default function LaunchpadHome() {
               <span className="title-medium text-primary">{pct}%</span>
             </div>
             <Button kind="outlined" size="small" icon="edit" onClick={() => setGoalOpen(true)}>
-              Change goal
+              Change path
             </Button>
           </div>
         </div>
@@ -135,13 +136,13 @@ export default function LaunchpadHome() {
           cta="Browse mentors"
         />
         <Tile
-          to="/pod"
+          to="/pods"
           icon="group"
-          title="My pod"
+          title="Pods"
           tone="pod"
-          badge={`${podOnSameModule} on your module`}
+          badge={myPod ? `${podOnSameModule} on your module` : 'Not in a pod yet'}
           body="Five students on the same roadmap, matched by where you are in it. Weekly practice session, rotating interview pairing, shared resources."
-          cta="Open pod"
+          cta={myPod ? "Open pod" : "Find a pod"}
         />
         <Tile
           to="/course"
@@ -164,7 +165,7 @@ export default function LaunchpadHome() {
         </Button>
       </Panel>
 
-      <GoalDialog open={goalOpen} onClose={() => setGoalOpen(false)} />
+      <PathDialog open={goalOpen} onClose={() => setGoalOpen(false)} />
     </div>
   );
 }

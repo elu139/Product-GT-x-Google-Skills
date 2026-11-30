@@ -7,12 +7,17 @@ import { Icon } from './ui.jsx';
 export default function Dialog({ open, onClose, title, description, children, footer, width = 'max-w-lg' }) {
   const panel = useRef(null);
   const restoreTo = useRef(null);
+  // Callers usually pass an inline arrow, so onClose has a new identity on every
+  // render. Keeping it in a ref stops the effect below from tearing down and
+  // re-running on each keystroke, which used to pull focus out of any input.
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
 
   useEffect(() => {
     if (!open) return;
     restoreTo.current = document.activeElement;
     const onKey = e => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') closeRef.current();
       if (e.key === 'Tab' && panel.current) {
         const items = panel.current.querySelectorAll(
           'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
@@ -36,7 +41,7 @@ export default function Dialog({ open, onClose, title, description, children, fo
       clearTimeout(t);
       restoreTo.current?.focus?.();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 

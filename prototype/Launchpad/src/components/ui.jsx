@@ -1,3 +1,4 @@
+import { Link as RouterLink } from 'react-router-dom';
 // Shared UI primitives, shaped to match Playgrounds/shared/shell.css so the
 // React screens and the plain-HTML playgrounds read as one product.
 
@@ -235,18 +236,39 @@ export function SectionTitle({ children, trailing, className = '' }) {
   );
 }
 
+// Each crumb may be a string (plain text) or { label, to } to make it a link.
+// The home icon always goes to Launchpad home.
 export function Breadcrumbs({ items }) {
   return (
-    <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-on-surface-variant">
-      <Icon name="home" size={18} />
-      {items.map(item => (
-        <span key={item} className="flex items-center gap-2">
-          <span aria-hidden="true" className="text-outline-variant">
-            /
+    <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-2 text-on-surface-variant">
+      <RouterLink
+        to="/"
+        aria-label="Launchpad home"
+        className="state-layer grid h-7 w-7 place-items-center rounded-full text-on-surface-variant no-underline"
+      >
+        <Icon name="home" size={18} />
+      </RouterLink>
+      {items.map((item, i) => {
+        const label = typeof item === 'string' ? item : item.label;
+        const to = typeof item === 'string' ? null : item.to;
+        const last = i === items.length - 1;
+        return (
+          <span key={label} className="flex items-center gap-2">
+            <span aria-hidden="true" className="text-outline-variant">
+              /
+            </span>
+            {to && !last ? (
+              <RouterLink to={to} className="body-small text-primary no-underline hover:underline">
+                {label}
+              </RouterLink>
+            ) : (
+              <span className="body-small" aria-current={last ? 'page' : undefined}>
+                {label}
+              </span>
+            )}
           </span>
-          <span className="body-small">{item}</span>
-        </span>
-      ))}
+        );
+      })}
     </nav>
   );
 }

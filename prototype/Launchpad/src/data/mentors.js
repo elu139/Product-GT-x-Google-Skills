@@ -99,6 +99,7 @@ const ALL_TYPES = SESSION_TYPES;
 export const MENTORS = [
   {
     id: 'priya',
+    availability: [{ day: 'Tue', from: 17, to: 19 }, { day: 'Thu', from: 17, to: 20 }, { day: 'Fri', from: 16, to: 17 }],
     name: 'Priya N.',
     initials: 'PN',
     avatarIndex: 1,
@@ -140,10 +141,10 @@ export const MENTORS = [
         text: 'Fine session, but most of it was advice I had already read. Probably better once I have something concrete to review.',
       },
     ],
-    slots: { 24: ['5:00 PM', '6:00 PM'], 25: ['6:30 PM', '7:30 PM'], 26: ['5:00 PM', '6:00 PM', '6:30 PM'], 27: ['4:00 PM'] },
   },
   {
     id: 'marcus',
+    availability: [{ day: 'Wed', from: 19, to: 21 }, { day: 'Thu', from: 18, to: 20 }],
     name: 'Marcus T.',
     initials: 'MT',
     avatarIndex: 2,
@@ -177,10 +178,10 @@ export const MENTORS = [
         text: 'Strong on strategy. Slightly less helpful on the early-career questions I came in with, which is on me for booking the wrong session type.',
       },
     ],
-    slots: { 25: ['7:30 PM'], 26: ['6:00 PM', '7:00 PM'], 27: ['5:30 PM'] },
   },
   {
     id: 'dana',
+    availability: [{ day: 'Mon', from: 17, to: 18 }, { day: 'Tue', from: 17, to: 18 }, { day: 'Thu', from: 17, to: 19 }],
     name: 'Dana K.',
     initials: 'DK',
     avatarIndex: 3,
@@ -214,10 +215,10 @@ export const MENTORS = [
         text: 'Clearest half hour I have had on this. Left with three specific things to change in my resume.',
       },
     ],
-    slots: { 23: ['5:00 PM'], 24: ['5:00 PM'], 26: ['5:00 PM', '6:00 PM'] },
   },
   {
     id: 'luis',
+    availability: [{ day: 'Fri', from: 16, to: 18 }, { day: 'Sat', from: 10, to: 11 }],
     name: 'Luis R.',
     initials: 'LR',
     avatarIndex: 4,
@@ -255,10 +256,10 @@ export const MENTORS = [
         text: 'Pitched a level above where I am. Good mentor, wrong match for someone at my stage.',
       },
     ],
-    slots: { 27: ['4:00 PM', '5:00 PM'], 28: ['10:00 AM'] },
   },
   {
     id: 'amara',
+    availability: [{ day: 'Mon', from: 18.5, to: 19.5 }, { day: 'Tue', from: 18.5, to: 19.5 }, { day: 'Thu', from: 18.5, to: 20.5 }],
     name: 'Amara O.',
     initials: 'AO',
     avatarIndex: 5,
@@ -292,10 +293,10 @@ export const MENTORS = [
         text: 'Really practical. Docked one star only because we overran and I had to drop off before the wrap-up.',
       },
     ],
-    slots: { 23: ['6:30 PM'], 24: ['6:30 PM'], 26: ['6:30 PM', '7:30 PM'] },
   },
   {
     id: 'jon',
+    availability: [{ day: 'Sat', from: 11, to: 13 }],
     name: 'Jon W.',
     initials: 'JW',
     avatarIndex: 6,
@@ -329,12 +330,12 @@ export const MENTORS = [
         text: 'Good portfolio feedback. Scheduling took a couple of tries because of the time difference.',
       },
     ],
-    slots: { 28: ['11:00 AM', '12:00 PM'] },
   },
 
   // ---- Software engineering ----
   {
     id: 'kenji',
+    availability: [{ day: 'Tue', from: 19, to: 20 }, { day: 'Thu', from: 19, to: 21 }, { day: 'Fri', from: 18, to: 19 }],
     name: 'Kenji A.',
     initials: 'KA',
     avatarIndex: 0,
@@ -368,10 +369,10 @@ export const MENTORS = [
         text: 'Excellent technically. I would have liked a written summary afterwards rather than only spoken feedback.',
       },
     ],
-    slots: { 24: ['7:00 PM'], 26: ['7:00 PM', '8:00 PM'], 27: ['6:00 PM'] },
   },
   {
     id: 'rosa',
+    availability: [{ day: 'Mon', from: 18, to: 19 }, { day: 'Wed', from: 18, to: 20 }, { day: 'Fri', from: 17, to: 18 }],
     name: 'Rosa B.',
     initials: 'RB',
     avatarIndex: 2,
@@ -405,12 +406,12 @@ export const MENTORS = [
         text: 'Helpful and encouraging. For harder system design I will need someone more senior, which she said herself.',
       },
     ],
-    slots: { 23: ['6:00 PM'], 25: ['6:00 PM', '7:00 PM'], 27: ['5:00 PM'] },
   },
 
   // ---- Data ----
   {
     id: 'theo',
+    availability: [{ day: 'Wed', from: 18, to: 19 }, { day: 'Thu', from: 18, to: 19 }, { day: 'Sat', from: 9, to: 10 }],
     name: 'Theo M.',
     initials: 'TM',
     avatarIndex: 3,
@@ -444,12 +445,12 @@ export const MENTORS = [
         text: 'Solid advice but the session started late and we only got through half of what I prepared.',
       },
     ],
-    slots: { 25: ['6:00 PM'], 26: ['6:00 PM'], 28: ['9:00 AM'] },
   },
 
   // ---- UX ----
   {
     id: 'mira',
+    availability: [{ day: 'Tue', from: 18, to: 19 }, { day: 'Wed', from: 18, to: 19 }, { day: 'Fri', from: 16.5, to: 17.5 }],
     name: 'Mira V.',
     initials: 'MV',
     avatarIndex: 6,
@@ -483,7 +484,6 @@ export const MENTORS = [
         text: 'Really useful critique. A lot to take in for one session, so I booked a second.',
       },
     ],
-    slots: { 24: ['6:00 PM'], 25: ['6:00 PM'], 27: ['4:30 PM'] },
   },
 ];
 

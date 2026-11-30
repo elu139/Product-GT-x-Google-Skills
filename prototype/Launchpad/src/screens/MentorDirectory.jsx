@@ -4,7 +4,9 @@ import {
   Avatar, Breadcrumbs, Button, Card, Chip, FocusAreas, Icon, Panel, Pill, ProgressBar, Stars,
   VerifiedBadge, EmptyState,
 } from '../components/ui.jsx';
-import GoalDialog from '../components/GoalDialog.jsx';
+import PathDialog from '../components/PathDialog.jsx';
+import MyAvailabilityDialog from '../components/MyAvailabilityDialog.jsx';
+import { describeWindows, sharedMinutes } from '../lib/availability.js';
 import { MENTORS, SESSION_TYPES, SORTS, sortMentors } from '../data/mentors.js';
 import { useStore, progressOf } from '../state/store.js';
 
@@ -36,8 +38,9 @@ function RoadmapBanner({ roadmap, onChangeGoal }) {
   );
 }
 
-function MentorCard({ mentor, goalId }) {
+function MentorCard({ mentor, goalId, learnerZone }) {
   const offGoal = !mentor.goals.includes(goalId);
+  const overlap = mentor.overlap;
   return (
     <Card className="flex h-full flex-col gap-3 p-5">
       <div className="flex items-start gap-3.5">
@@ -73,10 +76,23 @@ function MentorCard({ mentor, goalId }) {
         </Panel>
       )}
 
+      <div className="flex items-center gap-1.5 body-small">
+        <Icon
+          name={overlap ? 'event_available' : 'event_busy'}
+          size={16}
+          className={overlap ? 'text-green-dark' : 'text-on-surface-variant'}
+        />
+        <span className={overlap ? 'text-green-dark' : 'text-on-surface-variant'}>
+          {overlap
+            ? `${Math.round(overlap / 60)}h a week you can both meet`
+            : 'No overlap with your hours'}
+        </span>
+      </div>
+
       <div className="mt-auto flex items-center gap-3 pt-1">
         <span className="flex items-center gap-1.5 body-small text-on-surface-variant">
-          <Icon name="schedule" size={16} />
-          Next: {mentor.nextSlot}
+          <Icon name="public" size={16} />
+          {mentor.tz}
         </span>
         <Button as={Link} to={`/mentors/${mentor.id}`} size="small" className="ml-auto">
           Book
@@ -87,18 +103,30 @@ function MentorCard({ mentor, goalId }) {
 }
 
 export default function MentorDirectory() {
-  const { roadmap } = useStore();
+  const { roadmap, learnerAvailability, learnerZone } = useStore();
   const goalId = roadmap.goalId || 'pm';
   const [type, setType] = useState('Mock interview');
   const [sort, setSort] = useState('relevance');
   const [goalOnly, setGoalOnly] = useState(true);
   const [goalOpen, setGoalOpen] = useState(false);
+  const [availOpen, setAvailOpen] = useState(false);
+  const [matchOnly, setMatchOnly] = useState(false);
+
+  const withOverlap = useMemo(
+    () =>
+      MENTORS.map(m => ({
+        ...m,
+        overlap: sharedMinutes(m.availability, m.tz, learnerAvailability, learnerZone),
+      })),
+    [learnerAvailability, learnerZone]
+  );
 
   const list = useMemo(() => {
-    let out = MENTORS.filter(m => m.sessionTypes.includes(type));
+    let out = withOverlap.filter(m => m.sessionTypes.includes(type));
     if (goalOnly) out = out.filter(m => m.goals.includes(goalId));
+    if (matchOnly) out = out.filter(m => (m.overlap ?? 0) > 0);
     return sortMentors(out, sort, goalId);
-  }, [type, sort, goalOnly, goalId]);
+  }, [withOverlap, type, sort, goalOnly, matchOnly, goalId]);
 
   const sortLabel = SORTS.find(s => s.id === sort)?.label;
 
@@ -137,6 +165,12 @@ export default function MentorDirectory() {
         <Pill selected={goalOnly} onClick={() => setGoalOnly(v => !v)}>
           {roadmap.title} only
         </Pill>
+        <Pill selected={matchOnly} onClick={() => setMatchOnly(v => !v)}>
+          Fits my availability
+        </Pill>
+        <Button kind="text" size="small" icon="edit_calendar" onClick={() => setAvailOpen(true)}>
+          My hours
+        </Button>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -156,7 +190,7 @@ export default function MentorDirectory() {
         >
           {list.map((m, i) => (
             <div key={m.id} style={{ '--i': Math.min(i, 8) }}>
-              <MentorCard mentor={m} goalId={goalId} />
+              <MentorCard mentor={m} goalId={goalId} learnerZone={learnerZone} />
             </div>
           ))}
         </div>
@@ -168,7 +202,8 @@ export default function MentorDirectory() {
         </EmptyState>
       )}
 
-      <GoalDialog open={goalOpen} onClose={() => setGoalOpen(false)} />
+      <PathDialog open={goalOpen} onClose={() => setGoalOpen(false)} />
+      <MyAvailabilityDialog open={availOpen} onClose={() => setAvailOpen(false)} />
     </div>
   );
 }

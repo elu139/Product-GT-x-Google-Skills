@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Avatar, Button, Card, Chip, Icon, Panel } from '../components/ui.jsx';
 import { cancelBooking, toast, useStore } from '../state/store.js';
 import { calendarUrl } from '../lib/calendar.js';
-import { DAYS } from '../data/mentors.js';
+import { nextDateFor } from '../lib/calendar.js';
 import Dialog from '../components/Dialog.jsx';
 
 export default function BookingConfirmed() {
@@ -52,7 +52,7 @@ export default function BookingConfirmed() {
         <div className="grid gap-3 border-t border-surface-highest pt-4 sm:grid-cols-2">
           <p className="flex items-center gap-2 body-medium">
             <Icon name="calendar_month" size={18} className="text-on-surface-variant" />
-            {booking.day}
+            {booking.day} {booking.learnerZone || ''}
           </p>
           <p className="flex items-center gap-2 body-medium">
             <Icon name="schedule" size={18} className="text-on-surface-variant" />
@@ -60,7 +60,7 @@ export default function BookingConfirmed() {
           </p>
           <p className="flex items-center gap-2 body-medium">
             <Icon name="videocam" size={18} className="text-on-surface-variant" />
-            Google Meet link sent
+            meet.google.com/{booking.meetCode}
           </p>
           <p className="flex items-center gap-2 body-medium">
             <Icon name={booking.shareContext ? 'visibility' : 'visibility_off'} size={18} className="text-on-surface-variant" />
@@ -98,8 +98,9 @@ export default function BookingConfirmed() {
             as="a"
             href={calendarUrl({
               title: `${booking.type} with ${booking.mentorName} (Google Skills)`,
-              isoDate: (DAYS.find(d => d.n === booking.date) || {}).iso || '2026-11-26',
+              isoDate: nextDateFor(booking.day),
               time: booking.time,
+              meetCode: booking.meetCode,
               details: booking.focus
                 ? `Focus: ${booking.focus}`
                 : 'Booked through Google Skills Launchpad.',
@@ -112,7 +113,7 @@ export default function BookingConfirmed() {
           </Button>
           <Button
             as="a"
-            href="https://meet.google.com/"
+            href={`https://meet.google.com/${booking.meetCode || ''}`}
             target="_blank"
             rel="noopener noreferrer"
             kind="outlined"

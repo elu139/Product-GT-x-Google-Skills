@@ -3,7 +3,8 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   Avatar, Button, Card, Chip, Icon, Panel, Pill, ProgressBar, Stars, Toggle, VerifiedBadge,
 } from '../components/ui.jsx';
-import { DAYS, getMentor } from '../data/mentors.js';
+import { getMentor } from '../data/mentors.js';
+import { DAY_NAMES, describeWindows, hourLabel, slotsForViewer, zone } from '../lib/availability.js';
 import { addBooking, progressOf, setShareContext, toast, useStore } from '../state/store.js';
 
 function RatingBreakdown({ breakdown }) {
@@ -64,13 +65,19 @@ export default function MentorProfile() {
   const { id } = useParams();
   const navigate = useNavigate();
   const mentor = getMentor(id);
-  const { roadmap, shareContext } = useStore();
+  const { roadmap, shareContext, learnerZone } = useStore();
 
   const [type, setType] = useState(mentor?.sessionTypes[0] || 'Mock interview');
-  const firstDay = useMemo(() => Object.keys(mentor?.slots || {})[0], [mentor]);
-  const [day, setDay] = useState(firstDay);
   const [time, setTime] = useState(null);
   const [focus, setFocus] = useState('');
+
+  // Mentor hours live in the mentor's timezone; show them in the learner's.
+  const byDay = useMemo(
+    () => (mentor ? slotsForViewer(mentor.availability, mentor.tz, learnerZone) : {}),
+    [mentor, learnerZone]
+  );
+  const openDays = DAY_NAMES.filter(d => byDay[d]?.length);
+  const [day, setDay] = useState(openDays[0]);
 
   if (!mentor) {
     return (
@@ -83,9 +90,10 @@ export default function MentorProfile() {
     );
   }
 
-  const times = mentor.slots[day] || [];
-  const dayMeta = DAYS.find(d => d.n === day);
-  const canConfirm = Boolean(day && time);
+  const activeDay = openDays.includes(day) ? day : openDays[0];
+  const times = byDay[activeDay] || [];
+  const canConfirm = Boolean(activeDay && time);
+  const sameZone = mentor.tz === learnerZone;
 
   function confirm() {
     const booking = addBooking({
@@ -94,16 +102,18 @@ export default function MentorProfile() {
       mentorInitials: mentor.initials,
       avatarIndex: mentor.avatarIndex,
       type,
-      day: dayMeta?.full,
-      date: day,
+      day: activeDay,
+      date: activeDay,
       time,
+      learnerZone,
+      mentorZone: mentor.tz,
       focus,
       shareContext,
       roadmapTitle: roadmap.title,
       roadmapPct: progressOf(roadmap),
       module: roadmap.currentModule,
     });
-    toast(`Booked with ${mentor.name} for ${dayMeta?.label} ${day}, ${time}`);
+    toast(`Booked with ${mentor.name} for ${activeDay} at ${time} ${learnerZone}.`);
     navigate(`/booked/${booking.id}`);
   }
 
@@ -137,7 +147,7 @@ export default function MentorProfile() {
               </div>
             </div>
             <div className="flex flex-col items-end gap-1.5">
-              <Chip>{mentor.timezone}</Chip>
+              <Chip icon="schedule">{mentor.timezone}</Chip>
               <span className="body-small text-on-surface-variant">Verified {mentor.verifiedOn}</span>
             </div>
           </Card>
@@ -211,20 +221,25 @@ export default function MentorProfile() {
             </div>
 
             <div className="flex flex-col gap-2">
-              <p className="title-small">November 2026</p>
+              <div className="flex items-center gap-2">
+                <p className="title-small">Pick a day</p>
+                <span className="ml-auto body-small text-on-surface-variant">
+                  Times in {learnerZone}
+                </span>
+              </div>
               <div className="flex gap-2">
-                {DAYS.map(d => {
-                  const open = Boolean(mentor.slots[d.n]);
-                  const sel = day === d.n;
+                {DAY_NAMES.map(d => {
+                  const open = Boolean(byDay[d]?.length);
+                  const sel = activeDay === d;
                   return (
                     <button
-                      key={d.n}
+                      key={d}
                       type="button"
                       disabled={!open}
                       aria-pressed={sel}
-                      aria-label={d.full + (open ? '' : ', no availability')}
+                      aria-label={`${d}${open ? '' : ', no availability'}`}
                       onClick={() => {
-                        setDay(d.n);
+                        setDay(d);
                         setTime(null);
                       }}
                       className={`flex flex-1 cursor-pointer flex-col items-center rounded-xl border py-2 transition-colors ${
@@ -232,9 +247,9 @@ export default function MentorProfile() {
                       } ${open ? '' : 'cursor-not-allowed opacity-40'}`}
                     >
                       <span className={`label-small ${sel ? 'text-on-primary' : 'text-on-surface-variant'}`}>
-                        {d.label}
+                        {d}
                       </span>
-                      <span className="title-medium">{d.n}</span>
+                      <span className="title-small">{open ? byDay[d].length : '-'}</span>
                     </button>
                   );
                 })}
@@ -242,18 +257,30 @@ export default function MentorProfile() {
             </div>
 
             <div className="flex flex-col gap-2">
-              <p className="title-small">Available times ({mentor.timezone.match(/\(([^)]+)\)/)?.[1]})</p>
+              <p className="title-small">Available times</p>
               <div className="flex flex-wrap gap-2">
                 {times.length ? (
                   times.map(t => (
-                    <Pill key={t} selected={time === t} onClick={() => setTime(t)} className="flex-1 justify-center">
-                      {t}
+                    <Pill
+                      key={t.label}
+                      selected={time === t.label}
+                      onClick={() => setTime(t.label)}
+                      className="flex-1 justify-center"
+                    >
+                      {t.label}
                     </Pill>
                   ))
                 ) : (
                   <p className="body-small text-on-surface-variant">Nothing open that day.</p>
                 )}
               </div>
+              {!sameZone && (
+                <p className="flex items-start gap-1.5 body-small text-on-surface-variant">
+                  <Icon name="public" size={15} className="mt-0.5" />
+                  {mentor.name.split(' ')[0]} is in {mentor.tz}. These times are already converted
+                  to your {learnerZone}.
+                </p>
+              )}
             </div>
 
             <div className="flex flex-col gap-2">
@@ -286,7 +313,7 @@ export default function MentorProfile() {
             </Panel>
 
             <Button onClick={confirm} disabled={!canConfirm} className="w-full">
-              {canConfirm ? `Confirm ${dayMeta?.label} ${day} · ${time}` : 'Pick a day and time'}
+              {canConfirm ? `Confirm ${activeDay} · ${time} ${learnerZone}` : 'Pick a day and time'}
             </Button>
             <p className="text-center body-small text-on-surface-variant">
               Free for Skills learners. Cancel up to 2h before.

@@ -131,7 +131,7 @@ export default function CourseInContext() {
                 See all mentors
               </Link>
               <span className="text-outline-variant">&middot;</span>
-              <Link to="/pod" className="label-large text-primary no-underline hover:underline">
+              <Link to="/pods" className="label-large text-primary no-underline hover:underline">
                 Ask your pod instead
               </Link>
             </div>
@@ -143,7 +143,7 @@ export default function CourseInContext() {
               <strong className="font-medium">2 people in your pod</strong> are on this module this
               week
             </span>
-            <Button as={Link} to="/pod" kind="outlined" size="small" className="ml-auto">
+            <Button as={Link} to="/pods" kind="outlined" size="small" className="ml-auto">
               Open pod
             </Button>
           </Panel>

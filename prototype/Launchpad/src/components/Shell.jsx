@@ -21,12 +21,14 @@ import { useStore, setRole } from '../state/store.js';
 const WITH_PLAYGROUNDS = import.meta.env.VITE_WITH_PLAYGROUNDS === '1';
 const HTML = p => `../../Playgrounds/${p}`;
 
-const APP_NAV = [
-  { id: 'launchpad', label: 'Launchpad', icon: 'rocket_launch', to: '/', end: true },
+// Launchpad is the nav item; everything else is a subsection of it, the way
+// other areas of Skills are curated. The mentor side is deliberately not a nav
+// item: it is a demo POV switch, and lives in the top-bar pill only.
+const LAUNCHPAD = { id: 'launchpad', label: 'Launchpad', icon: 'rocket_launch', to: '/' };
+const SUB_NAV = [
   { id: 'mentors', label: 'Mentors', icon: 'person_search', to: '/mentors' },
-  { id: 'pod', label: 'My pod', icon: 'group', to: '/pod' },
+  { id: 'pods', label: 'Pods', icon: 'group', to: '/pods' },
   { id: 'course', label: 'My course', icon: 'play_circle', to: '/course' },
-  { id: 'mentorview', label: 'Mentor view', icon: 'support_agent', to: '/mentor' },
 ];
 
 const PLAYGROUND_NAV = [
@@ -69,40 +71,40 @@ function RoleSwitcher() {
 
 function NavItems({ drawer = false, onNavigate }) {
   const { pathname } = useLocation();
+  const inLaunchpad = true; // every route in this app is under Launchpad
 
-  const isActive = item => {
-    if (item.end) return pathname === '/' ;
-    if (item.to === '/mentor') return pathname === '/mentor' || pathname.startsWith('/mentor/');
-    if (item.to === '/mentors') return pathname === '/mentors' || pathname.startsWith('/mentors/') || pathname.startsWith('/booked/');
+  const subActive = item => {
+    if (item.to === '/mentors') return pathname.startsWith('/mentors') || pathname.startsWith('/booked');
+    if (item.to === '/pods') return pathname.startsWith('/pods') || pathname.startsWith('/pod');
     return pathname.startsWith(item.to);
   };
 
-  const render = (item, active) => {
+  const row = (item, { active, sub }) => {
     const inner = (
       <>
         <span
-          className={`relative grid h-8 w-14 flex-none place-items-center rounded-full transition-colors ${
-            active ? 'bg-[var(--color-primary-container)]' : 'group-hover:bg-surface-c'
-          }`}
+          className={`relative grid flex-none place-items-center rounded-full transition-colors ${
+            sub ? 'h-7 w-11' : 'h-8 w-14'
+          } ${active ? 'bg-[var(--color-primary-container)]' : 'group-hover:bg-surface-c'}`}
         >
           <Icon
             name={item.icon}
-            size={22}
+            size={sub ? 19 : 22}
             filled={active}
             className={active ? 'text-[var(--color-on-primary-container)]' : 'text-on-surface-variant'}
           />
         </span>
         <span
-          className={`label-small leading-tight ${drawer ? 'text-left' : 'px-1 text-center'} ${
-            active ? 'text-on-surface' : 'text-on-surface-variant'
-          }`}
+          className={`leading-tight ${sub ? 'label-small' : 'label-small'} ${
+            drawer ? 'text-left' : 'px-1 text-center'
+          } ${active ? 'font-medium text-on-surface' : 'text-on-surface-variant'}`}
         >
           {item.label}
         </span>
       </>
     );
     const cls = drawer
-      ? 'group flex w-full items-center gap-3 rounded-full px-2 py-2 no-underline hover:bg-surface-low'
+      ? `group flex w-full items-center gap-3 rounded-full py-2 no-underline hover:bg-surface-low ${sub ? 'pl-5 pr-2' : 'px-2'}`
       : 'group flex w-full flex-col items-center gap-1 py-1.5 no-underline';
 
     return item.href ? (
@@ -110,7 +112,7 @@ function NavItems({ drawer = false, onNavigate }) {
         {inner}
       </a>
     ) : (
-      <NavLink key={item.id} to={item.to} className={cls} onClick={onNavigate}>
+      <NavLink key={item.id} to={item.to} end={item.to === '/'} className={cls} onClick={onNavigate}>
         {inner}
       </NavLink>
     );
@@ -118,11 +120,23 @@ function NavItems({ drawer = false, onNavigate }) {
 
   return (
     <>
-      {APP_NAV.map(item => render(item, isActive(item)))}
+      {row(LAUNCHPAD, { active: pathname === '/', sub: false })}
+
+      {/* subsections, visually tied to the parent */}
+      <div
+        className={`relative flex w-full flex-col ${drawer ? 'gap-0.5 pl-3' : 'gap-0.5'}`}
+      >
+        <span
+          aria-hidden="true"
+          className={`absolute top-1 bottom-1 w-px bg-surface-highest ${drawer ? 'left-6' : 'left-3'}`}
+        />
+        {SUB_NAV.map(item => row(item, { active: subActive(item), sub: true }))}
+      </div>
+
       {WITH_PLAYGROUNDS && (
         <>
           <span className="my-1 h-px w-10 bg-surface-highest" aria-hidden="true" />
-          {PLAYGROUND_NAV.map(item => render(item, false))}
+          {PLAYGROUND_NAV.map(item => row(item, { active: false, sub: false }))}
         </>
       )}
     </>

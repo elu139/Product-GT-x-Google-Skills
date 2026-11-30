@@ -16,15 +16,34 @@ function stamp(isoDate, hourFloat) {
   return `${d}T${String(h).padStart(2, '0')}${String(m).padStart(2, '0')}00`;
 }
 
-export function calendarUrl({ title, isoDate, time, details, location = 'Google Meet' }) {
+export function calendarUrl({ title, isoDate, time, details, meetCode, location }) {
+  // Google Calendar has no parameter that creates a Meet conference, so the
+  // link is written into both location and details, which is where Calendar
+  // shows a joinable link for an externally created meeting.
+  const meetUrl = meetCode ? `https://meet.google.com/${meetCode}` : null;
+  const place = location || meetUrl || 'Google Meet';
+  const body = [details, meetUrl ? `Join: ${meetUrl}` : null].filter(Boolean).join('\n\n');
   const start = TIMES[time] ?? 18;
   const end = start + 0.5; // every session is 30 minutes
   const params = new URLSearchParams({
     action: 'TEMPLATE',
     text: title,
     dates: `${stamp(isoDate, start)}/${stamp(isoDate, end)}`,
-    details: details || '',
-    location,
+    details: body,
+    location: place,
   });
   return `https://calendar.google.com/calendar/render?${params.toString()}`;
+}
+
+// Maps a weekday name to the next date with that weekday, so a calendar event
+// lands on a real upcoming day rather than a hardcoded one.
+export function nextDateFor(dayName, from = new Date()) {
+  const order = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const want = order.indexOf(dayName);
+  if (want < 0) return from.toISOString().slice(0, 10);
+  const todayIdx = (from.getDay() + 6) % 7; // JS Sunday=0 -> Monday=0
+  const delta = (want - todayIdx + 7) % 7 || 7;
+  const d = new Date(from.getTime());
+  d.setDate(d.getDate() + delta);
+  return d.toISOString().slice(0, 10);
 }

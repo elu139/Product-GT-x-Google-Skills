@@ -1,19 +1,20 @@
 // Launchpad prototype state.
 //
-// This app shares storage with the plain-HTML playgrounds so the two halves of
-// the prototype are one journey, not two demos:
+// Shares storage with the plain-HTML playgrounds so the two halves of the
+// prototype are one journey, not two demos:
 //
 //   localStorage  "roadmap.items"    the learner's saved roadmaps  (shared/roadmap.js)
 //   localStorage  "roadmap.signedIn" mock sign-in flag             (shared/roadmap.js)
 //   sessionStorage "skills-flow-v1"  in-flight roadmap answers     (shared/flow.js)
-//   localStorage  "launchpad.v1"     this app only: bookings, pod, feedback, role
+//   localStorage  "launchpad.v1"     this app only
 //
-// The first three are read in the same shape shared/roadmap.js writes them, so a
-// roadmap built in the HTML pages shows up here, and feedback written here shows
-// up there. Keep the shapes in sync with that file.
+// One rule drives the shape here: there is a single world, and Learner and
+// Mentor are two views onto it. A session booked as a learner appears on the
+// mentor's dashboard because both read the same `bookings` array.
 
 import { useSyncExternalStore } from 'react';
-import { GOALS, getGoal } from '../data/mentors.js';
+import { PATH_LIBRARY, SEED_EVENTS, SEED_MESSAGES, SEED_PODS } from '../data/catalog.js';
+import { MENTORS } from '../data/mentors.js';
 
 const RM_KEY = 'roadmap.items';
 const SIGN_KEY = 'roadmap.signedIn';
@@ -51,118 +52,34 @@ function parse(raw, fallback) {
 
 export const isStorageOk = () => storageOk;
 
-// ---------------------------------------------------------------- demo persona
-// A tester who opens Launchpad without having built a roadmap still needs
-// roadmap context, since that context is the whole point of the feature.
-// Flagged isDemo so the UI can say so rather than implying real data.
-function demoRoadmapFor(goalId) {
-  const g = getGoal(goalId);
-  return {
-    id: 'demo-' + g.id,
-    goalId: g.id,
-    title: g.title,
-    targetType: 'job',
-    roles: [g.title],
-    stage: '3rd year',
-    timeline: '1 month',
-    isDemo: true,
-    gaps: g.gaps.map(x => ({ ...x })),
-    badges: [...g.badges],
-    currentModule: g.currentModule,
-    currentCourse: g.course,
-    roadmapName: g.roadmap,
-    updatedAt: new Date().toISOString(),
-  };
-}
-
-export const ALL_GOALS = GOALS;
-
-export function progressOf(roadmap) {
-  // Mentor-flagged focus areas are guidance, not curriculum: they show up on the
-  // roadmap but do not enlarge the denominator, so taking a mentor's advice
-  // never makes a learner's completion percentage go down.
-  const gaps = (roadmap?.gaps || []).filter(g => !g.fromMentor);
-  if (!gaps.length) return 0;
-  return Math.round((gaps.filter(g => g.status === 'Done').length / gaps.length) * 100);
-}
-
-// Reads the learner's real roadmap if the HTML flow saved one, else the demo.
-// Folds mentor-flagged skills into a roadmap's gaps: an existing gap is marked
-// as a focus area, and anything the mentor named that the roadmap does not have
-// is appended rather than silently dropped.
-function withFocus(roadmap) {
-  const focus = getLP().focusSkills || [];
-  if (!focus.length) return roadmap;
-
-  const gaps = [...(roadmap.gaps || [])];
-  for (const f of focus) {
-    const i = gaps.findIndex(g => g.skill.toLowerCase() === f.skill.toLowerCase());
-    if (i >= 0) {
-      gaps[i] = { ...gaps[i], status: 'In progress', source: f.source, fromMentor: true };
-    } else {
-      gaps.push({
-        skill: f.skill,
-        demand: 'Flagged',
-        status: 'In progress',
-        source: f.source,
-        fromMentor: true,
-      });
-    }
-  }
-  return { ...roadmap, gaps, focusSkills: focus };
-}
-
-export function getRoadmap() {
-  const { goalId } = getLP();
-  const DEMO_ROADMAP = demoRoadmapFor(goalId);
-  const list = parse(rd(RM_KEY), null);
-  if (Array.isArray(list) && list.length) {
-    const r = list[0];
-    return withFocus({
-      ...DEMO_ROADMAP,
-      ...r,
-      isDemo: false,
-      // these fields are Launchpad's own; a roadmap from the HTML flow won't have them
-      badges: r.badges || DEMO_ROADMAP.badges,
-      currentModule:
-        r.currentModule ||
-        (r.gaps || []).find(g => g.status === 'In progress')?.skill ||
-        DEMO_ROADMAP.currentModule,
-      currentCourse: r.currentCourse || DEMO_ROADMAP.currentCourse,
-      title: r.title || (r.roles && r.roles[0]) || DEMO_ROADMAP.title,
-    });
-  }
-  return withFocus(DEMO_ROADMAP);
-}
-
-export function getFlow() {
-  return parse(rd(FLOW_KEY, sessionStorage), {});
-}
-
-export const isSignedIn = () => rd(SIGN_KEY) === 'true';
-export function setSignedIn(v) {
-  wr(SIGN_KEY, v ? 'true' : 'false');
-  emit();
-}
-
-// ------------------------------------------------------------- launchpad state
+// ------------------------------------------------------------------ defaults
 const LP_DEFAULTS = {
   role: 'learner', // 'learner' | 'mentor'
-  bookings: [], // { id, mentorId, mentorName, type, day, date, time, focus, shareContext, createdAt }
+  activePathId: 'pm',
+  myPaths: ['pm'],
+  customPaths: [],
+  bookings: [], // shared by both views
   shareContext: true,
-  podJoined: true,
-  feedback: [], // { id, bookingId, menteeId, well, improve, skills: [], recommend, rating, sentAt }
-  // Skills a mentor flagged, kept here rather than only in roadmap.items so the
-  // loop is visible even on the sample roadmap, and so Launchpad never invents
-  // a roadmap inside the plain-HTML flow's storage.
-  focusSkills: [], // { skill, source, addedAt }
-  goalId: 'pm', // which career goal the learner is working toward
-  podSettings: { reminders: true, weeklySlot: 'Thu 6:00 PM', visibility: 'Pod members only' },
-  mentorAvailability: [
-    { day: 'Thu', from: '6:00 PM', to: '8:00 PM' },
+  feedback: [],
+  focusSkills: [],
+  learnerZone: 'ET',
+  learnerAvailability: [
+    { day: 'Tue', from: 17, to: 20 },
+    { day: 'Thu', from: 17, to: 21 },
+    { day: 'Sat', from: 10, to: 13 },
   ],
-  drafts: {}, // feedback drafts by mentee id
-  seenInCourseNudge: false,
+  mentorZone: 'ET',
+  mentorAvailability: [
+    { day: 'Tue', from: 17, to: 19 },
+    { day: 'Thu', from: 18, to: 20 },
+  ],
+  mentorPaused: false,
+  myPodIds: ['pm-12'],
+  pods: [],
+  podMessages: {},
+  podEvents: {},
+  podSettings: { reminders: true, visibility: 'Pod members only' },
+  drafts: {},
 };
 
 export function getLP() {
@@ -175,32 +92,163 @@ function setLP(patch) {
   return next;
 }
 
+// -------------------------------------------------------------------- paths
+export const ALL_PATHS = PATH_LIBRARY;
+export const allPathsFor = lp => [...PATH_LIBRARY, ...(lp.customPaths || [])];
+const pathById = (lp, id) => allPathsFor(lp).find(p => p.id === id) || PATH_LIBRARY[0];
+
+export function getPaths() {
+  const lp = getLP();
+  return lp.myPaths.map(id => pathById(lp, id)).filter(Boolean);
+}
+
+export const setActivePath = id => setLP({ activePathId: id, focusSkills: [] });
+
+export function addPath(id) {
+  const lp = getLP();
+  if (lp.myPaths.includes(id)) return setActivePath(id);
+  return setLP({ myPaths: [...lp.myPaths, id], activePathId: id, focusSkills: [] });
+}
+
+export function removePath(id) {
+  const lp = getLP();
+  const myPaths = lp.myPaths.filter(p => p !== id);
+  if (!myPaths.length) return;
+  setLP({
+    myPaths,
+    customPaths: (lp.customPaths || []).filter(p => p.id !== id),
+    activePathId: lp.activePathId === id ? myPaths[0] : lp.activePathId,
+  });
+}
+
+export function createCustomPath({ title, skills }) {
+  const lp = getLP();
+  const id = 'custom-' + Date.now().toString(36);
+  const path = {
+    id,
+    title,
+    custom: true,
+    roadmap: `${title} (your path)`,
+    course: 'Pick your first course from the catalog',
+    currentModule: skills[0] || 'Getting started',
+    badges: [],
+    skills,
+    done: [],
+  };
+  setLP({
+    customPaths: [...(lp.customPaths || []), path],
+    myPaths: [...lp.myPaths, id],
+    activePathId: id,
+    focusSkills: [],
+  });
+  return path;
+}
+
+// ----------------------------------------------------------------- roadmap
+function roadmapFromPath(path) {
+  const done = new Set(path.done || []);
+  return {
+    id: 'path-' + path.id,
+    goalId: path.id,
+    pathId: path.id,
+    title: path.title,
+    custom: !!path.custom,
+    isDemo: true,
+    roadmapName: path.roadmap,
+    currentCourse: path.course,
+    currentModule: path.currentModule,
+    badges: [...(path.badges || [])],
+    gaps: (path.skills || []).map(skill => ({
+      skill,
+      demand: done.has(skill) ? 'Covered' : 'High',
+      status: done.has(skill) ? 'Done' : skill === path.currentModule ? 'In progress' : 'Not started',
+      source: 'Role listings',
+    })),
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+function withFocus(roadmap) {
+  const focus = getLP().focusSkills || [];
+  if (!focus.length) return roadmap;
+  const gaps = [...(roadmap.gaps || [])];
+  for (const f of focus) {
+    const i = gaps.findIndex(g => g.skill.toLowerCase() === f.skill.toLowerCase());
+    if (i >= 0) gaps[i] = { ...gaps[i], status: 'In progress', source: f.source, fromMentor: true };
+    else gaps.push({ skill: f.skill, demand: 'Flagged', status: 'In progress', source: f.source, fromMentor: true });
+  }
+  return { ...roadmap, gaps, focusSkills: focus };
+}
+
+export function progressOf(roadmap) {
+  // Mentor-flagged focus areas are guidance, not curriculum: they show on the
+  // roadmap but do not enlarge the denominator, so taking a mentor's advice
+  // never makes a completion percentage go down.
+  const gaps = (roadmap?.gaps || []).filter(g => !g.fromMentor);
+  if (!gaps.length) return 0;
+  return Math.round((gaps.filter(g => g.status === 'Done').length / gaps.length) * 100);
+}
+
+export function getRoadmap() {
+  const lp = getLP();
+  const base = roadmapFromPath(pathById(lp, lp.activePathId));
+  const list = parse(rd(RM_KEY), null);
+  if (Array.isArray(list) && list.length) {
+    const r = list[0];
+    return withFocus({
+      ...base,
+      ...r,
+      isDemo: false,
+      badges: r.badges || base.badges,
+      currentModule:
+        r.currentModule || (r.gaps || []).find(g => g.status === 'In progress')?.skill || base.currentModule,
+      currentCourse: r.currentCourse || base.currentCourse,
+      title: r.title || (r.roles && r.roles[0]) || base.title,
+      pathId: base.pathId,
+      goalId: base.goalId,
+    });
+  }
+  return withFocus(base);
+}
+
+export const getFlow = () => parse(rd(FLOW_KEY, sessionStorage), {});
+export const isSignedIn = () => rd(SIGN_KEY) === 'true';
+
+// ------------------------------------------------------------------- role
 export const setRole = role => setLP({ role });
-// Switching goal clears mentor focus areas, which belonged to the old roadmap.
-export const setGoal = goalId => setLP({ goalId, focusSkills: [] });
-export const setPodSettings = patch => setLP({ podSettings: { ...getLP().podSettings, ...patch } });
-export const setMentorAvailability = slots => setLP({ mentorAvailability: slots });
-export const saveDraft = (menteeId, draft) =>
-  setLP({ drafts: { ...getLP().drafts, [menteeId]: { ...draft, savedAt: new Date().toISOString() } } });
 export const setShareContext = v => setLP({ shareContext: !!v });
+
+// In the demo you view the mentor side as whichever mentor was booked most
+// recently, so a session booked as a learner is waiting when you flip the
+// toggle. With nothing booked, you are the first mentor in the list.
+export function activeMentor(lp = getLP()) {
+  const last = lp.bookings[0];
+  return MENTORS.find(m => m.id === last?.mentorId) || MENTORS[0];
+}
+
+// --------------------------------------------------------------- bookings
+function makeMeetCode() {
+  const a = 'abcdefghijkmnopqrstuvwxyz';
+  const pick = n => Array.from({ length: n }, () => a[Math.floor(Math.random() * a.length)]).join('');
+  return `${pick(3)}-${pick(4)}-${pick(3)}`;
+}
 
 export function addBooking(booking) {
   const lp = getLP();
   const item = {
     id: 'bk-' + Date.now().toString(36),
     createdAt: new Date().toISOString(),
+    status: 'confirmed',
+    meetCode: makeMeetCode(),
     ...booking,
   };
   setLP({ bookings: [item, ...lp.bookings] });
   return item;
 }
 
-export function cancelBooking(id) {
-  setLP({ bookings: getLP().bookings.filter(b => b.id !== id) });
-}
+export const cancelBooking = id => setLP({ bookings: getLP().bookings.filter(b => b.id !== id) });
 
-// Mentor feedback writes back into the learner's roadmap gap statuses, which is
-// the loop the design argues for: the mentor's read changes the roadmap.
+// -------------------------------------------------------------- feedback
 export function sendFeedback(fb) {
   const lp = getLP();
   const item = { id: 'fb-' + Date.now().toString(36), sentAt: new Date().toISOString(), ...fb };
@@ -208,8 +256,6 @@ export function sendFeedback(fb) {
 
   const flagged = fb.skills || [];
   if (flagged.length) {
-    // Record on Launchpad's side first, so the learner sees the focus areas
-    // whether or not a roadmap from the HTML flow exists.
     const existing = getLP().focusSkills || [];
     const names = new Set(existing.map(f => f.skill.toLowerCase()));
     const added = flagged
@@ -223,11 +269,8 @@ export function sendFeedback(fb) {
       const gaps = [...(r.gaps || [])];
       for (const skill of flagged) {
         const i = gaps.findIndex(g => g.skill.toLowerCase() === skill.toLowerCase());
-        if (i >= 0) {
-          gaps[i] = { ...gaps[i], status: 'In progress', source: 'Mentor feedback' };
-        } else {
-          gaps.push({ skill, demand: 'Flagged', status: 'In progress', source: 'Mentor feedback' });
-        }
+        if (i >= 0) gaps[i] = { ...gaps[i], status: 'In progress', source: 'Mentor feedback' };
+        else gaps.push({ skill, demand: 'Flagged', status: 'In progress', source: 'Mentor feedback' });
       }
       r.gaps = gaps;
       r.updatedAt = new Date().toISOString();
@@ -238,6 +281,81 @@ export function sendFeedback(fb) {
   return item;
 }
 
+export const saveDraft = (menteeId, draft) =>
+  setLP({ drafts: { ...getLP().drafts, [menteeId]: { ...draft, savedAt: new Date().toISOString() } } });
+
+// ----------------------------------------------------------- availability
+export const setLearnerZone = z => setLP({ learnerZone: z });
+export const setLearnerAvailability = w => setLP({ learnerAvailability: w });
+export const setMentorZone = z => setLP({ mentorZone: z });
+export const setMentorAvailability = w => setLP({ mentorAvailability: w });
+export const setMentorPaused = v => setLP({ mentorPaused: !!v });
+
+// ------------------------------------------------------------------ pods
+export const allPods = (lp = getLP()) => [...SEED_PODS, ...(lp.pods || [])];
+export const getMyPods = (lp = getLP()) => allPods(lp).filter(p => lp.myPodIds.includes(p.id));
+
+export function joinPod(id) {
+  const lp = getLP();
+  if (lp.myPodIds.includes(id)) return;
+  setLP({ myPodIds: [...lp.myPodIds, id] });
+}
+
+export function leavePod(id) {
+  const lp = getLP();
+  setLP({
+    myPodIds: lp.myPodIds.filter(p => p !== id),
+    pods: (lp.pods || []).filter(p => p.id !== id),
+  });
+}
+
+export function createPod({ name, pathId, weeklySlot, zone }) {
+  const lp = getLP();
+  const id = 'pod-' + Date.now().toString(36);
+  const pod = {
+    id, name, pathId, weeklySlot, zone, createdByMe: true, streakWeeks: 0,
+    members: [{ name: 'Alex R. (you)', initials: 'AR', index: 0, progress: 60, module: 'Module 4', you: true }],
+  };
+  setLP({ pods: [...(lp.pods || []), pod], myPodIds: [...lp.myPodIds, id] });
+  return pod;
+}
+
+export const getMessages = (podId, lp = getLP()) => lp.podMessages[podId] || SEED_MESSAGES[podId] || [];
+
+export function postMessage(podId, text) {
+  const lp = getLP();
+  const list = getMessages(podId, lp);
+  const msg = {
+    id: 'msg-' + Date.now().toString(36),
+    who: 'Alex R. (you)', initials: 'AR', index: 0, text, at: 'just now', mine: true,
+  };
+  setLP({ podMessages: { ...lp.podMessages, [podId]: [...list, msg] } });
+  return msg;
+}
+
+export const getEvents = (podId, lp = getLP()) => lp.podEvents[podId] || SEED_EVENTS[podId] || [];
+
+export function proposeEvent(podId, event) {
+  const lp = getLP();
+  const list = getEvents(podId, lp);
+  const item = { id: 'ev-' + Date.now().toString(36), going: ['Alex R. (you)'], proposed: true, ...event };
+  setLP({ podEvents: { ...lp.podEvents, [podId]: [...list, item] } });
+  return item;
+}
+
+export function toggleGoing(podId, eventId) {
+  const lp = getLP();
+  const me = 'Alex R. (you)';
+  const list = getEvents(podId, lp).map(e =>
+    e.id !== eventId
+      ? e
+      : { ...e, going: e.going.includes(me) ? e.going.filter(g => g !== me) : [...e.going, me] }
+  );
+  setLP({ podEvents: { ...lp.podEvents, [podId]: list } });
+}
+
+export const setPodSettings = patch => setLP({ podSettings: { ...getLP().podSettings, ...patch } });
+
 export function resetPrototype() {
   try {
     localStorage.removeItem(LP_KEY);
@@ -247,7 +365,20 @@ export function resetPrototype() {
   emit();
 }
 
-// ------------------------------------------------------------------ subscribe
+// ------------------------------------------------------------------ toast
+const toastListeners = new Set();
+let toastSeq = 0;
+export function toast(message) {
+  const item = { id: ++toastSeq, message };
+  toastListeners.forEach(fn => fn(item));
+  return item;
+}
+export function onToast(fn) {
+  toastListeners.add(fn);
+  return () => toastListeners.delete(fn);
+}
+
+// -------------------------------------------------------------- subscribe
 const listeners = new Set();
 function emit() {
   listeners.forEach(fn => fn());
@@ -262,7 +393,6 @@ function subscribe(fn) {
   };
 }
 
-// One snapshot cached so useSyncExternalStore sees a stable reference between emits.
 let snap = null;
 let snapDirty = true;
 const markDirty = () => {
@@ -276,6 +406,10 @@ function getSnapshot() {
     snap = {
       ...lp,
       roadmap: getRoadmap(),
+      paths: getPaths(),
+      myPods: getMyPods(lp),
+      allPods: allPods(lp),
+      mentor: activeMentor(lp),
       flow: getFlow(),
       signedIn: isSignedIn(),
       storageOk,
@@ -287,21 +421,4 @@ function getSnapshot() {
 
 export function useStore() {
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
-}
-
-// ---------------------------------------------------------------------- toast
-// Small transient messages, mirroring Flow.toast() in the plain-HTML playgrounds
-// so an action feels the same on both sides of the prototype.
-const toastListeners = new Set();
-let toastSeq = 0;
-
-export function toast(message) {
-  const item = { id: ++toastSeq, message };
-  toastListeners.forEach(fn => fn(item));
-  return item;
-}
-
-export function onToast(fn) {
-  toastListeners.add(fn);
-  return () => toastListeners.delete(fn);
 }
