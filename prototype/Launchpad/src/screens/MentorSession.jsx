@@ -8,7 +8,7 @@ import {
   Avatar, Breadcrumbs, Button, Card, Chip, Icon, Panel, ProgressBar, Stars,
 } from '../components/ui.jsx';
 import { MENTEES } from '../data/mentors.js';
-import { progressOf, sendFeedback, toast, useStore } from '../state/store.js';
+import { progressOf, saveDraft, sendFeedback, toast, useStore } from '../state/store.js';
 
 const SKILL_OPTIONS = [
   'Communicating impact',
@@ -20,14 +20,15 @@ const SKILL_OPTIONS = [
 
 export default function MentorSession() {
   const { menteeId = 'alex' } = useParams();
-  const { roadmap } = useStore();
+  const { roadmap, drafts } = useStore();
   const mentee = MENTEES.find(m => m.id === menteeId) || MENTEES[0];
 
-  const [rating, setRating] = useState(0);
-  const [well, setWell] = useState('');
-  const [improve, setImprove] = useState('');
-  const [skills, setSkills] = useState(['Communicating impact', 'Metric tradeoffs']);
-  const [recommend, setRecommend] = useState(true);
+  const draft = drafts[menteeId] || {};
+  const [rating, setRating] = useState(draft.rating || 0);
+  const [well, setWell] = useState(draft.well || '');
+  const [improve, setImprove] = useState(draft.improve || '');
+  const [skills, setSkills] = useState(draft.skills || ['Communicating impact', 'Metric tradeoffs']);
+  const [recommend, setRecommend] = useState(draft.recommend ?? true);
   const [sent, setSent] = useState(false);
 
   const pct = mentee.id === 'alex' ? progressOf(roadmap) : mentee.progress;
@@ -61,7 +62,15 @@ export default function MentorSession() {
         </Link>
         <span className="flex-1" />
         <Chip tone="positive">Live now</Chip>
-        <Button icon="videocam">Join Meet</Button>
+        <Button
+          as="a"
+          href="https://meet.google.com/"
+          target="_blank"
+          rel="noopener noreferrer"
+          icon="videocam"
+        >
+          Join Meet
+        </Button>
       </div>
 
       <div>
@@ -159,7 +168,7 @@ export default function MentorSession() {
           <Card className="flex flex-col gap-4 p-6">
             <div className="flex flex-wrap items-center gap-2.5">
               <h2 className="title-large">Session feedback</h2>
-              {!sent && <Chip>Draft saved</Chip>}
+              {!sent && drafts[mentee.id] && <Chip icon="check">Draft saved</Chip>}
               <span className="flex-1" />
               <span className="body-small text-on-surface-variant">30:00 elapsed</span>
             </div>
@@ -282,7 +291,15 @@ export default function MentorSession() {
             </Panel>
 
             <div className="flex flex-wrap gap-3">
-              <Button kind="outlined">Save draft</Button>
+              <Button
+                kind="outlined"
+                onClick={() => {
+                  saveDraft(mentee.id, { rating, well, improve, skills, recommend });
+                  toast('Draft saved. It will be here when you come back.');
+                }}
+              >
+                Save draft
+              </Button>
               <Button onClick={submit} disabled={sent} trailingIcon="arrow_forward" className="flex-1">
                 {sent ? 'Feedback sent' : `Send feedback to ${mentee.name.split(' ')[0]}`}
               </Button>

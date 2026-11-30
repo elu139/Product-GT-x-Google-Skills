@@ -1,9 +1,12 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Avatar, Breadcrumbs, Button, Card, Chip, Icon, Panel, ProgressBar,
+  Avatar, Breadcrumbs, Button, Card, Chip, Icon, Panel, Pill, ProgressBar, Toggle,
 } from '../components/ui.jsx';
-import { POD_ACTIVITY, POD_MEMBERS } from '../data/mentors.js';
-import { progressOf, useStore } from '../state/store.js';
+import { POD_ACTIVITY, POD_MEMBERS, PROMPT_PACK } from '../data/mentors.js';
+import Dialog from '../components/Dialog.jsx';
+import { progressOf, setPodSettings, toast, useStore } from '../state/store.js';
+import { calendarUrl } from '../lib/calendar.js';
 
 // Renders **bold** segments in the activity feed strings.
 function RichText({ text }) {
@@ -38,7 +41,23 @@ function Member({ m }) {
 }
 
 export default function PodSpace() {
-  const { roadmap } = useStore();
+  const { roadmap, podSettings } = useStore();
+  const [invite, setInvite] = useState(false);
+  const [settings, setSettings] = useState(false);
+  const [prompts, setPrompts] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const inviteLink = 'https://skills.google/launchpad/pod/pm-intern-12?invite=4KQ2X';
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(inviteLink);
+      setCopied(true);
+      toast('Invite link copied.');
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      toast('Could not copy. Select the link and copy it manually.');
+    }
+  };
   // 'You' in the pod is the same learner the rest of the prototype tracks.
   const myPct = progressOf(roadmap);
   const members = POD_MEMBERS.map(m => (m.you ? { ...m, progress: myPct } : m));
@@ -56,10 +75,12 @@ export default function PodSpace() {
           </p>
         </div>
         <div className="ml-auto flex gap-2.5">
-          <Button kind="outlined" icon="person_add">
+          <Button kind="outlined" icon="person_add" onClick={() => setInvite(true)}>
             Invite
           </Button>
-          <Button kind="outlined">Pod settings</Button>
+          <Button kind="outlined" icon="settings" onClick={() => setSettings(true)}>
+            Pod settings
+          </Button>
         </div>
       </div>
 
@@ -101,7 +122,31 @@ export default function PodSpace() {
               </div>
             </div>
             <div className="flex flex-col items-center gap-1.5">
-              <Button icon="videocam">Join Meet</Button>
+              <Button
+                as="a"
+                href="https://meet.google.com/"
+                target="_blank"
+                rel="noopener noreferrer"
+                icon="videocam"
+              >
+                Join Meet
+              </Button>
+              <Button
+                as="a"
+                kind="text"
+                size="small"
+                href={calendarUrl({
+                  title: 'Pod practice session (PM Intern Pod 12)',
+                  isoDate: '2026-11-26',
+                  time: '6:00 PM',
+                  details: 'Weekly peer mock interviews. Topic: success metrics.',
+                })}
+                target="_blank"
+                rel="noopener noreferrer"
+                icon="calendar_add_on"
+              >
+                Add to Calendar
+              </Button>
               <span className="body-small text-on-surface-variant">4 of 5 going</span>
             </div>
           </Card>
@@ -147,7 +192,7 @@ export default function PodSpace() {
                 <span className="title-small">Dev</span>
               </div>
             </Panel>
-            <Button kind="outlined" className="w-full">
+            <Button kind="outlined" className="w-full" onClick={() => setPrompts(true)}>
               Open prompt pack
             </Button>
           </Card>
@@ -172,6 +217,120 @@ export default function PodSpace() {
           </Card>
         </div>
       </div>
+      <Dialog
+        open={invite}
+        onClose={() => setInvite(false)}
+        title="Invite someone to Pod 12"
+        description="Pods work best at five. Anyone on the Product Manager roadmap can join with this link."
+        footer={
+          <>
+            <Button kind="outlined" onClick={() => setInvite(false)}>
+              Done
+            </Button>
+            <Button onClick={copy} icon={copied ? 'check' : 'content_copy'}>
+              {copied ? 'Copied' : 'Copy invite link'}
+            </Button>
+          </>
+        }
+      >
+        <Panel className="break-all body-small text-on-surface-variant">{inviteLink}</Panel>
+        <div>
+          <p className="title-small mb-2">Suggested from your roadmap</p>
+          <ul className="flex flex-col gap-2">
+            {[
+              { n: 'Tomas L.', i: 'TL', idx: 5, why: 'Same roadmap, Module 3' },
+              { n: 'Ada N.', i: 'AN', idx: 6, why: 'Same roadmap, Module 4' },
+            ].map(p2 => (
+              <li key={p2.n} className="flex items-center gap-3 rounded-xl border border-outline-variant px-3 py-2">
+                <Avatar initials={p2.i} size={36} index={p2.idx} />
+                <span className="min-w-0 flex-1">
+                  <span className="block title-small">{p2.n}</span>
+                  <span className="block body-small text-on-surface-variant">{p2.why}</span>
+                </span>
+                <Button
+                  size="small"
+                  kind="outlined"
+                  onClick={() => toast(`Invite sent to ${p2.n}.`)}
+                >
+                  Invite
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </Dialog>
+
+      <Dialog
+        open={settings}
+        onClose={() => setSettings(false)}
+        title="Pod settings"
+        footer={
+          <Button onClick={() => { setSettings(false); toast('Pod settings saved.'); }}>Done</Button>
+        }
+      >
+        <Toggle
+          id="pod-reminders"
+          checked={podSettings.reminders}
+          onChange={v => setPodSettings({ reminders: v })}
+          label="Remind me before the weekly session"
+        />
+        <div>
+          <p className="title-small mb-2">Weekly session time</p>
+          <div className="flex flex-wrap gap-2">
+            {['Tue 6:00 PM', 'Thu 6:00 PM', 'Sat 11:00 AM'].map(t => (
+              <Pill
+                key={t}
+                selected={podSettings.weeklySlot === t}
+                onClick={() => setPodSettings({ weeklySlot: t })}
+              >
+                {t}
+              </Pill>
+            ))}
+          </div>
+          <p className="body-small mt-2 text-on-surface-variant">
+            Changing this proposes a new time to the other four members.
+          </p>
+        </div>
+        <div>
+          <p className="title-small mb-2">Who can see my progress</p>
+          <div className="flex flex-wrap gap-2">
+            {['Pod members only', 'Pod and my mentors', 'Nobody'].map(v => (
+              <Pill
+                key={v}
+                selected={podSettings.visibility === v}
+                onClick={() => setPodSettings({ visibility: v })}
+              >
+                {v}
+              </Pill>
+            ))}
+          </div>
+        </div>
+      </Dialog>
+
+      <Dialog
+        open={prompts}
+        onClose={() => setPrompts(false)}
+        title="Prompt pack"
+        description="Questions for this week's peer interviews. Interviewer picks one and does not show it to the candidate."
+        width="max-w-2xl"
+        footer={<Button onClick={() => setPrompts(false)}>Close</Button>}
+      >
+        {Object.entries(PROMPT_PACK).map(([group, items]) => (
+          <div key={group}>
+            <p className="title-small mb-2">{group}</p>
+            <ul className="flex flex-col gap-2">
+              {items.map(q => (
+                <li
+                  key={q}
+                  className="rounded-xl border border-outline-variant px-3.5 py-2.5 body-medium text-[#3c4043]"
+                >
+                  {q}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </Dialog>
     </div>
   );
 }

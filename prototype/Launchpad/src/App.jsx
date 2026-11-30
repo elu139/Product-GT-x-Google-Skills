@@ -1,6 +1,7 @@
 import { HashRouter, MemoryRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useEffect } from 'react';
 import Shell from './components/Shell.jsx';
+import LaunchpadHome from './screens/LaunchpadHome.jsx';
 import MentorDirectory from './screens/MentorDirectory.jsx';
 import MentorProfile from './screens/MentorProfile.jsx';
 import BookingConfirmed from './screens/BookingConfirmed.jsx';
@@ -48,7 +49,7 @@ export default function App() {
       <SyncRoleWithRoute />
       <Shell>
         <Routes>
-          <Route path="/" element={<Navigate to="/mentors" replace />} />
+          <Route path="/" element={<LaunchpadHome />} />
           <Route path="/mentors" element={<MentorDirectory />} />
           <Route path="/mentors/:id" element={<MentorProfile />} />
           <Route path="/booked/:id" element={<BookingConfirmed />} />
@@ -56,7 +57,7 @@ export default function App() {
           <Route path="/pod" element={<PodSpace />} />
           <Route path="/mentor" element={<MentorDashboard />} />
           <Route path="/mentor/session/:menteeId" element={<MentorSession />} />
-          <Route path="*" element={<Navigate to="/mentors" replace />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Shell>
     </Router>

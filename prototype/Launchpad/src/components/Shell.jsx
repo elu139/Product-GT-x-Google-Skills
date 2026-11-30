@@ -14,18 +14,26 @@ import { Icon, IconButton, Avatar } from './ui.jsx';
 import Toaster from './Toast.jsx';
 import { useStore, setRole } from '../state/store.js';
 
-// Links out to the plain-HTML playgrounds sitting next to the built app.
-// '../../Playgrounds/x.html' works from Launchpad/dist/ in the repo.
+// Nav. In-app destinations always work. The plain-HTML playgrounds only exist
+// when this app is built inside nkohad/google_skills next to them, so they are
+// opt-in via VITE_WITH_PLAYGROUNDS and left out otherwise rather than shipped
+// as links that 404.
+const WITH_PLAYGROUNDS = import.meta.env.VITE_WITH_PLAYGROUNDS === '1';
 const HTML = p => `../../Playgrounds/${p}`;
 
-const NAV = [
-  { id: 'home', label: 'Home', icon: 'home', href: HTML('homepage.html'), external: true },
-  { id: 'catalog', label: 'Catalog', icon: 'book_2', href: HTML('catalog.html'), external: true },
-  { id: 'paths', label: 'Paths', icon: 'conversion_path', href: HTML('paths.html'), external: true },
-  { id: 'students', label: 'For Students', icon: 'school', href: HTML('students.html'), external: true },
-  { id: 'launchpad', label: 'Launchpad', icon: 'rocket_launch', to: '/mentors' },
-  { id: 'roadmaps', label: 'Roadmaps', icon: 'route', href: HTML('roadmaps.html'), external: true },
-  { id: 'credentials', label: 'Credentials', icon: 'license', href: HTML('certificate.html'), external: true },
+const APP_NAV = [
+  { id: 'launchpad', label: 'Launchpad', icon: 'rocket_launch', to: '/', end: true },
+  { id: 'mentors', label: 'Mentors', icon: 'person_search', to: '/mentors' },
+  { id: 'pod', label: 'My pod', icon: 'group', to: '/pod' },
+  { id: 'course', label: 'My course', icon: 'play_circle', to: '/course' },
+  { id: 'mentorview', label: 'Mentor view', icon: 'support_agent', to: '/mentor' },
+];
+
+const PLAYGROUND_NAV = [
+  { id: 'home', label: 'Home', icon: 'home', href: HTML('homepage.html') },
+  { id: 'catalog', label: 'Catalog', icon: 'book_2', href: HTML('catalog.html') },
+  { id: 'students', label: 'For Students', icon: 'school', href: HTML('students.html') },
+  { id: 'roadmaps', label: 'Roadmaps', icon: 'route', href: HTML('roadmaps.html') },
 ];
 
 function RoleSwitcher() {
@@ -33,7 +41,7 @@ function RoleSwitcher() {
   const navigate = useNavigate();
   const go = r => {
     setRole(r);
-    navigate(r === 'mentor' ? '/mentor' : '/mentors');
+    navigate(r === 'mentor' ? '/mentor' : '/');
   };
   return (
     <div
@@ -61,10 +69,15 @@ function RoleSwitcher() {
 
 function NavItems({ drawer = false, onNavigate }) {
   const { pathname } = useLocation();
-  const launchpadActive = ['/mentors', '/course', '/pod', '/mentor'].some(p => pathname.startsWith(p));
 
-  return NAV.map(item => {
-    const active = item.to ? launchpadActive : false;
+  const isActive = item => {
+    if (item.end) return pathname === '/' ;
+    if (item.to === '/mentor') return pathname === '/mentor' || pathname.startsWith('/mentor/');
+    if (item.to === '/mentors') return pathname === '/mentors' || pathname.startsWith('/mentors/') || pathname.startsWith('/booked/');
+    return pathname.startsWith(item.to);
+  };
+
+  const render = (item, active) => {
     const inner = (
       <>
         <span
@@ -88,12 +101,11 @@ function NavItems({ drawer = false, onNavigate }) {
         </span>
       </>
     );
-
     const cls = drawer
       ? 'group flex w-full items-center gap-3 rounded-full px-2 py-2 no-underline hover:bg-surface-low'
       : 'group flex w-full flex-col items-center gap-1 py-1.5 no-underline';
 
-    return item.external ? (
+    return item.href ? (
       <a key={item.id} href={item.href} className={cls} onClick={onNavigate}>
         {inner}
       </a>
@@ -102,7 +114,19 @@ function NavItems({ drawer = false, onNavigate }) {
         {inner}
       </NavLink>
     );
-  });
+  };
+
+  return (
+    <>
+      {APP_NAV.map(item => render(item, isActive(item)))}
+      {WITH_PLAYGROUNDS && (
+        <>
+          <span className="my-1 h-px w-10 bg-surface-highest" aria-hidden="true" />
+          {PLAYGROUND_NAV.map(item => render(item, false))}
+        </>
+      )}
+    </>
+  );
 }
 
 export default function Shell({ children }) {
@@ -136,7 +160,7 @@ export default function Shell({ children }) {
           className="md:pointer-events-none md:opacity-60"
         />
         <Link
-          to="/mentors"
+          to="/"
           className="title-large whitespace-nowrap font-medium text-on-surface no-underline"
         >
           Google Skills

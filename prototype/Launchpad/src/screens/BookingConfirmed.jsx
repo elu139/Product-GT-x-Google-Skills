@@ -1,10 +1,16 @@
-import { Link, useParams } from 'react-router-dom';
+import { useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Avatar, Button, Card, Chip, Icon, Panel } from '../components/ui.jsx';
-import { cancelBooking, useStore } from '../state/store.js';
+import { cancelBooking, toast, useStore } from '../state/store.js';
+import { calendarUrl } from '../lib/calendar.js';
+import { DAYS } from '../data/mentors.js';
+import Dialog from '../components/Dialog.jsx';
 
 export default function BookingConfirmed() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const { bookings } = useStore();
+  const [confirmCancel, setConfirmCancel] = useState(false);
   const booking = bookings.find(b => b.id === id);
 
   if (!booking) {
@@ -88,25 +94,69 @@ export default function BookingConfirmed() {
         )}
 
         <div className="flex flex-wrap gap-3 pt-1">
-          <Button icon="calendar_add_on">Add to Calendar</Button>
+          <Button
+            as="a"
+            href={calendarUrl({
+              title: `${booking.type} with ${booking.mentorName} (Google Skills)`,
+              isoDate: (DAYS.find(d => d.n === booking.date) || {}).iso || '2026-11-26',
+              time: booking.time,
+              details: booking.focus
+                ? `Focus: ${booking.focus}`
+                : 'Booked through Google Skills Launchpad.',
+            })}
+            target="_blank"
+            rel="noopener noreferrer"
+            icon="calendar_add_on"
+          >
+            Add to Calendar
+          </Button>
+          <Button
+            as="a"
+            href="https://meet.google.com/"
+            target="_blank"
+            rel="noopener noreferrer"
+            kind="outlined"
+            icon="videocam"
+          >
+            Join Meet
+          </Button>
           <Button kind="outlined" as={Link} to="/pod">
             See your pod
           </Button>
-          <Button
-            kind="danger"
-            className="ml-auto"
-            onClick={() => cancelBooking(booking.id)}
-            as={Link}
-            to="/mentors"
-          >
+          <Button kind="danger" className="ml-auto" onClick={() => setConfirmCancel(true)}>
             Cancel booking
           </Button>
         </div>
       </Card>
 
       <p className="text-center body-small text-on-surface-variant">
-        Prototype: no real invite is sent and no mentor is contacted.
+        Prototype: no mentor is contacted. "Add to Calendar" does open a real
+        pre-filled Google Calendar event.
       </p>
+
+      <Dialog
+        open={confirmCancel}
+        onClose={() => setConfirmCancel(false)}
+        title="Cancel this session?"
+        description={`Your slot with ${booking.mentorName} on ${booking.day} will be released.`}
+        footer={
+          <>
+            <Button kind="outlined" onClick={() => setConfirmCancel(false)}>
+              Keep it
+            </Button>
+            <Button
+              kind="danger"
+              onClick={() => {
+                cancelBooking(booking.id);
+                toast('Booking cancelled.');
+                navigate('/mentors');
+              }}
+            >
+              Cancel session
+            </Button>
+          </>
+        }
+      />
     </div>
   );
 }

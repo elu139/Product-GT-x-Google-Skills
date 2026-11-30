@@ -175,12 +175,9 @@ export default function CourseInContext() {
               skills={roadmap.focusSkills}
               className="border-t border-surface-highest pt-3"
             />
-            <a
-              href="../../Playgrounds/roadmap-view.html"
-              className="label-medium text-primary no-underline hover:underline"
-            >
-              Open full roadmap
-            </a>
+            <Link to="/" className="label-medium text-primary no-underline hover:underline">
+              Open Launchpad home
+            </Link>
           </Card>
 
           <Card className="flex flex-col gap-3 p-5">

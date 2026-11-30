@@ -13,6 +13,7 @@
 // up there. Keep the shapes in sync with that file.
 
 import { useSyncExternalStore } from 'react';
+import { GOALS, getGoal } from '../data/mentors.js';
 
 const RM_KEY = 'roadmap.items';
 const SIGN_KEY = 'roadmap.signedIn';
@@ -54,26 +55,27 @@ export const isStorageOk = () => storageOk;
 // A tester who opens Launchpad without having built a roadmap still needs
 // roadmap context, since that context is the whole point of the feature.
 // Flagged isDemo so the UI can say so rather than implying real data.
-const DEMO_ROADMAP = {
-  id: 'demo-pm',
-  title: 'Product Manager',
-  targetType: 'job',
-  roles: ['Product Manager'],
-  stage: '3rd year',
-  timeline: '1 month',
-  isDemo: true,
-  gaps: [
-    { skill: 'Defining success metrics', demand: 'High', status: 'In progress', source: 'Role listings' },
-    { skill: 'SQL for product analytics', demand: 'High', status: 'Done', source: 'Role listings' },
-    { skill: 'Data storytelling', demand: 'Medium', status: 'Not started', source: 'Role listings' },
-    { skill: 'Experiment design', demand: 'Medium', status: 'Done', source: 'Resume gap' },
-    { skill: 'Prototyping', demand: 'Low', status: 'Done', source: 'Resume gap' },
-  ],
-  badges: ['Data Fundamentals', 'SQL Basics', 'Product Analytics', 'Prototyping'],
-  currentModule: 'Defining success metrics',
-  currentCourse: 'Using BigQuery Machine Learning for Inference',
-  updatedAt: new Date().toISOString(),
-};
+function demoRoadmapFor(goalId) {
+  const g = getGoal(goalId);
+  return {
+    id: 'demo-' + g.id,
+    goalId: g.id,
+    title: g.title,
+    targetType: 'job',
+    roles: [g.title],
+    stage: '3rd year',
+    timeline: '1 month',
+    isDemo: true,
+    gaps: g.gaps.map(x => ({ ...x })),
+    badges: [...g.badges],
+    currentModule: g.currentModule,
+    currentCourse: g.course,
+    roadmapName: g.roadmap,
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+export const ALL_GOALS = GOALS;
 
 export function progressOf(roadmap) {
   // Mentor-flagged focus areas are guidance, not curriculum: they show up on the
@@ -111,6 +113,8 @@ function withFocus(roadmap) {
 }
 
 export function getRoadmap() {
+  const { goalId } = getLP();
+  const DEMO_ROADMAP = demoRoadmapFor(goalId);
   const list = parse(rd(RM_KEY), null);
   if (Array.isArray(list) && list.length) {
     const r = list[0];
@@ -152,6 +156,12 @@ const LP_DEFAULTS = {
   // loop is visible even on the sample roadmap, and so Launchpad never invents
   // a roadmap inside the plain-HTML flow's storage.
   focusSkills: [], // { skill, source, addedAt }
+  goalId: 'pm', // which career goal the learner is working toward
+  podSettings: { reminders: true, weeklySlot: 'Thu 6:00 PM', visibility: 'Pod members only' },
+  mentorAvailability: [
+    { day: 'Thu', from: '6:00 PM', to: '8:00 PM' },
+  ],
+  drafts: {}, // feedback drafts by mentee id
   seenInCourseNudge: false,
 };
 
@@ -166,6 +176,12 @@ function setLP(patch) {
 }
 
 export const setRole = role => setLP({ role });
+// Switching goal clears mentor focus areas, which belonged to the old roadmap.
+export const setGoal = goalId => setLP({ goalId, focusSkills: [] });
+export const setPodSettings = patch => setLP({ podSettings: { ...getLP().podSettings, ...patch } });
+export const setMentorAvailability = slots => setLP({ mentorAvailability: slots });
+export const saveDraft = (menteeId, draft) =>
+  setLP({ drafts: { ...getLP().drafts, [menteeId]: { ...draft, savedAt: new Date().toISOString() } } });
 export const setShareContext = v => setLP({ shareContext: !!v });
 
 export function addBooking(booking) {
