@@ -12,7 +12,11 @@ import { setRole, useStore } from './state/store.js';
 
 function ScrollToTop() {
   const { pathname } = useLocation();
-  useEffect(() => window.scrollTo(0, 0), [pathname]);
+  // Block body on purpose: a concise arrow would make scrollTo's return value
+  // the effect's cleanup function, which React then tries to call.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
   return null;
 }
 

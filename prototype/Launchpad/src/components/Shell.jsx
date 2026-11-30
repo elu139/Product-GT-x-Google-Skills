@@ -111,7 +111,9 @@ export default function Shell({ children }) {
   const { pathname } = useLocation();
 
   // Close the drawer on navigation and on Escape.
-  useEffect(() => setDrawerOpen(false), [pathname]);
+  useEffect(() => {
+    setDrawerOpen(false);
+  }, [pathname]);
   useEffect(() => {
     if (!drawerOpen) return;
     const onKey = e => e.key === 'Escape' && setDrawerOpen(false);
