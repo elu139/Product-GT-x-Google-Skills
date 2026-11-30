@@ -118,6 +118,9 @@
   to { opacity: 1; transform: none; }
 }
 .lp-enter { animation: lp-fade-up .32s var(--ease-md) both; }
+/* Staggered reveal for a grid of cards, matching the live site's card reveal.
+   Set --i on each child; capped so a long list never feels slow. */
+.lp-stagger > * { animation: lp-fade-up .36s var(--ease-md) both; animation-delay: calc(var(--i, 0) * 45ms); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

@@ -8,7 +8,7 @@ import {
   Avatar, Breadcrumbs, Button, Card, Chip, Icon, Panel, ProgressBar, Stars,
 } from '../components/ui.jsx';
 import { MENTEES } from '../data/mentors.js';
-import { progressOf, sendFeedback, useStore } from '../state/store.js';
+import { progressOf, sendFeedback, toast, useStore } from '../state/store.js';
 
 const SKILL_OPTIONS = [
   'Communicating impact',
@@ -42,6 +42,7 @@ export default function MentorSession() {
       skills,
       recommend: recommend ? 'Data Storytelling for Product' : null,
     });
+    toast(`Feedback sent. ${skills.length} skill${skills.length === 1 ? '' : 's'} added to ${mentee.name.split(' ')[0]}'s roadmap.`);
     setSent(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }

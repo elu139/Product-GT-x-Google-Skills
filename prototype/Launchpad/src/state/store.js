@@ -226,3 +226,20 @@ function getSnapshot() {
 export function useStore() {
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }
+
+// ---------------------------------------------------------------------- toast
+// Small transient messages, mirroring Flow.toast() in the plain-HTML playgrounds
+// so an action feels the same on both sides of the prototype.
+const toastListeners = new Set();
+let toastSeq = 0;
+
+export function toast(message) {
+  const item = { id: ++toastSeq, message };
+  toastListeners.forEach(fn => fn(item));
+  return item;
+}
+
+export function onToast(fn) {
+  toastListeners.add(fn);
+  return () => toastListeners.delete(fn);
+}

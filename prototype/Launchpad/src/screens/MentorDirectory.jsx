@@ -33,7 +33,7 @@ function RoadmapBanner({ roadmap }) {
 
 function MentorCard({ mentor }) {
   return (
-    <Card className="flex h-full flex-col gap-3 p-5 lp-enter">
+    <Card className="flex h-full flex-col gap-3 p-5">
       <div className="flex items-start gap-3.5">
         <Avatar initials={mentor.initials} size={52} index={mentor.avatarIndex} />
         <div className="min-w-0 flex-1">
@@ -119,9 +119,11 @@ export default function MentorDirectory() {
       </div>
 
       {list.length ? (
-        <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-          {list.map(m => (
-            <MentorCard key={m.id} mentor={m} />
+        <div key={type} className="lp-stagger grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+          {list.map((m, i) => (
+            <div key={m.id} style={{ "--i": Math.min(i, 8) }}>
+              <MentorCard mentor={m} />
+            </div>
           ))}
         </div>
       ) : (

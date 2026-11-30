@@ -4,7 +4,7 @@ import {
   Avatar, Button, Card, Chip, Icon, Panel, Pill, ProgressBar, Stars, Toggle, VerifiedBadge,
 } from '../components/ui.jsx';
 import { DAYS, getMentor } from '../data/mentors.js';
-import { addBooking, progressOf, setShareContext, useStore } from '../state/store.js';
+import { addBooking, progressOf, setShareContext, toast, useStore } from '../state/store.js';
 
 function RatingBreakdown({ breakdown }) {
   return (
@@ -103,6 +103,7 @@ export default function MentorProfile() {
       roadmapPct: progressOf(roadmap),
       module: roadmap.currentModule,
     });
+    toast(`Booked with ${mentor.name} for ${dayMeta?.label} ${day}, ${time}`);
     navigate(`/booked/${booking.id}`);
   }
 
